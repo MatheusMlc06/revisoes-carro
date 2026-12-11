@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisões do Carro</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: painel de instrumentos — odômetro no topo, lista de itens com barra de desgaste, histórico abaixo */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --fg:#17202a; --muted:#5d6b78; --line:#d5dce3;
+  --accent:#1f5fae; --ok:#2e8b57; --warn:#c98a12; --bad:#c23b2e; --chip:#e3e9f0;
+  --display:'Barlow Condensed',Impact,sans-serif; --body:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#11161c; --panel:#1a2129; --fg:#e6ebf0; --muted:#93a1ae; --line:#2c3640;
+  --accent:#5b9bea; --ok:#4fbf7f; --warn:#e3a93a; --bad:#ef6a5c; --chip:#25303b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161c; --panel:#1a2129; --fg:#e6ebf0; --muted:#93a1ae; --line:#2c3640;
+  --accent:#5b9bea; --ok:#4fbf7f; --warn:#e3a93a; --bad:#ef6a5c; --chip:#25303b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;padding-inline:16px;padding-block:20px 40px;margin:0}
+.wrap{max-width:860px;margin:0 auto;display:grid;gap:20px}
+h1,h2{font-family:var(--display);font-weight:700;letter-spacing:.02em;margin:0;text-wrap:balance}
+h1{font-size:2rem;text-transform:uppercase}
+h2{font-size:1.35rem;text-transform:uppercase}
+.sub{color:var(--muted);margin:2px 0 0}
+.odo{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.odo .lbl{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.odo .km{font-family:var(--mono);font-size:2.2rem;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;font-weight:600;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:8px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button.sm{padding:5px 10px;font-size:.85rem}
+.summary{display:flex;flex-wrap:wrap;gap:8px}
+.pill{background:var(--chip);border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:600}
+.pill.bad{color:var(--bad)} .pill.warn{color:var(--warn)} .pill.ok{color:var(--ok)}
+.list{display:grid;gap:10px}
+.item{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;gap:8px}
+.item.bad{border-left-color:var(--bad)} .item.warn{border-left-color:var(--warn)} .item.ok{border-left-color:var(--ok)} .item.none{border-left-color:var(--muted)}
+.ih{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+.ih b{font-size:1rem}
+.meta{color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--chip);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.item.warn .bar i{background:var(--warn)} .item.bad .bar i{background:var(--bad)}
+.status{font-weight:600;font-size:.85rem}
+.item.bad .status{color:var(--bad)} .item.warn .status{color:var(--warn)} .item.ok .status{color:var(--ok)} .item.none .status{color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.form label{display:grid;gap:4px;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.form .full{grid-column:1/-1}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td.num{font-variant-numeric:tabular-nums;text-align:right}
+td.obs{white-space:normal;min-width:140px}
+.empty{color:var(--muted);padding:8px 0}
+.note{font-size:.82rem;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:6px;font-weight:600}
+details summary{cursor:pointer;font-weight:600}
+textarea{width:100%;min-height:90px;font-family:var(--mono);font-size:.8rem}
+.confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--chip);padding:8px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Hyundai i30 2.0 · 2010/2011</h1>
+    <p class="sub">Plano de revisões, registro de serviços e gastos</p>
+  </header>
+
+  <section class="odo">
+    <div>
+      <div class="lbl">Quilometragem atual</div>
+      <div class="km" id="kmShow">120.000 km</div>
+      <div class="note" id="kmData"></div>
+    </div>
+    <form class="row" id="kmForm">
+      <input id="kmInput" type="number" inputmode="numeric" placeholder="Nova km" style="width:140px">
+      <button type="submit">Atualizar km</button>
+    </form>
+  </section>
+
+  <div class="summary" id="summary"></div>
+
+  <section class="card">
+    <h2>Registrar serviço</h2>
+    <form class="form" id="svcForm">
+      <label>Item<select id="fItem"></select></label>
+      <label>Data<input id="fData" type="date"></label>
+      <label>Km<input id="fKm" type="number" inputmode="numeric"></label>
+      <label>Valor (R$)<input id="fValor" type="number" step="0.01" inputmode="decimal"></label>
+      <label>Oficina<input id="fOficina" type="text"></label>
+      <label class="full">Observação<input id="fObs" type="text" placeholder="Ex.: óleo 5W30 sintético, 4,6 L"></label>
+      <div class="full"><button type="submit">Salvar serviço</button></div>
+    </form>
+  </section>
+
+  <section style="display:grid;gap:10px">
+    <h2>Plano de manutenção</h2>
+    <div class="list" id="list"></div>
+    <p class="note">Intervalos baseados no plano Hyundai para o motor 2.0 16V (Beta), uso severo, que é o caso da maioria dos carros urbanos no Brasil. Ajuste em "Editar intervalos" se seu manual disser outra coisa. Itens sem registro aparecem em cinza: lance a última troca que você lembra para o app calcular.</p>
+  </section>
+
+  <section class="card">
+    <div class="ih"><h2>Histórico</h2><span class="meta" id="total"></span></div>
+    <div class="tbl"><table><thead><tr><th>Data</th><th>Item</th><th style="text-align:right">Km</th><th style="text-align:right">Valor</th><th>Oficina</th><th>Obs.</th><th></th></tr></thead><tbody id="hist"></tbody></table></div>
+    <div id="histEmpty" class="empty">Nenhum serviço registrado ainda.</div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Editar intervalos</summary>
+      <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Item</th><th>A cada km</th><th>A cada meses</th></tr></thead><tbody id="intv"></tbody></table></div>
+    </details>
+    <details>
+      <summary>Backup dos dados</summary>
+      <p class="note">Os dados ficam salvos só neste navegador. Copie o backup e guarde em algum lugar; para restaurar, cole e clique em Importar.</p>
+      <textarea id="bk"></textarea>
+      <div class="row"><button class="ghost sm" id="bkCopy" type="button">Copiar backup</button><button class="ghost sm" id="bkImp" type="button">Importar</button><button class="ghost sm" id="bkReset" type="button">Apagar tudo</button></div>
+      <div id="resetBox"></div>
+    </details>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const KEY='revisoes_i30_v1';
+const PLANO=[
+ {id:'oleo',nome:'Óleo do motor',km:5000,meses:6},
+ {id:'filtro_oleo',nome:'Filtro de óleo',km:5000,meses:6},
+ {id:'filtro_ar',nome:'Filtro de ar do motor',km:15000,meses:12},
+ {id:'filtro_cabine',nome:'Filtro de ar-condicionado',km:10000,meses:12},
+ {id:'filtro_comb',nome:'Filtro de combustível',km:40000,meses:24},
+ {id:'velas',nome:'Velas de ignição',km:40000,meses:36},
+ {id:'correia',nome:'Correia dentada + tensor',km:60000,meses:48},
+ {id:'correia_acess',nome:'Correia do alternador/acessórios',km:60000,meses:48},
+ {id:'arrefecimento',nome:'Fluido de arrefecimento',km:40000,meses:24},
+ {id:'freio_fluido',nome:'Fluido de freio',km:20000,meses:24},
+ {id:'pastilhas',nome:'Pastilhas de freio (inspeção)',km:10000,meses:12},
+ {id:'cambio',nome:'Fluido do câmbio automático',km:40000,meses:48},
+ {id:'alinhamento',nome:'Alinhamento e balanceamento',km:10000,meses:12},
+ {id:'pneus_rodizio',nome:'Rodízio de pneus',km:10000,meses:12},
+ {id:'suspensao',nome:'Suspensão e buchas (inspeção)',km:20000,meses:12},
+ {id:'bateria',nome:'Bateria (teste)',km:20000,meses:12}
+];
+function hoje(){return new Date().toISOString().slice(0,10)}
+function novo(){return{km:120000,kmData:hoje(),intervalos:Object.fromEntries(PLANO.map(p=>[p.id,{km:p.km,meses:p.meses}])),servicos:[]}}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||novo()}catch(e){S=novo()}
+for(const p of PLANO) if(!S.intervalos[p.id]) S.intervalos[p.id]={km:p.km,meses:p.meses};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const $=id=>document.getElementById(id);
+const fmtKm=n=>Number(n).toLocaleString('pt-BR')+' km';
+const fmtR=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fmtD=d=>d?d.split('-').reverse().join('/'):'';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2200)}
+function addMeses(d,m){const x=new Date(d+'T12:00:00');x.setMonth(x.getMonth()+m);return x}
+
+function calc(p){
+  const iv=S.intervalos[p.id];
+  const ult=S.servicos.filter(s=>s.item===p.id).sort((a,b)=>b.km-a.km||b.data.localeCompare(a.data))[0];
+  if(!ult) return{p,iv,st:'none',pct:0,txt:'Sem registro',det:`A cada ${fmtKm(iv.km)} ou ${iv.meses} meses`};
+  const proxKm=ult.km+iv.km, faltaKm=proxKm-S.km;
+  const proxData=addMeses(ult.data,iv.meses), faltaDias=Math.round((proxData-new Date())/864e5);
+  const pctKm=(S.km-ult.km)/iv.km, pctT=1-faltaDias/(iv.meses*30.4);
+  const pct=Math.max(pctKm,pctT);
+  let st='ok',txt;
+  if(faltaKm<=0||faltaDias<=0){st='bad';txt=faltaKm<=0?`Vencido há ${fmtKm(-faltaKm)}`:`Vencido há ${-faltaDias} dias`}
+  else if(pct>=.85){st='warn';txt=`Faltam ${fmtKm(faltaKm)} ou ${faltaDias} dias`}
+  else txt=`Faltam ${fmtKm(faltaKm)}`;
+  return{p,iv,st,pct,txt,det:`Último: ${fmtKm(ult.km)} em ${fmtD(ult.data)} · Próximo: ${fmtKm(proxKm)} ou ${proxData.toLocaleDateString('pt-BR')}`};
+}
+
+function render(){
+  $('kmShow').textContent=fmtKm(S.km);
+  $('kmData').textContent='Atualizada em '+fmtD(S.kmData);
+  const rs=PLANO.map(calc);
+  const ord={bad:0,warn:1,none:2,ok:3};
+  rs.sort((a,b)=>ord[a.st]-ord[b.st]||b.pct-a.pct);
+  const c={bad:0,warn:0,ok:0,none:0};rs.forEach(r=>c[r.st]++);
+  $('summary').innerHTML=`<span class="pill bad">${c.bad} vencido(s)</span><span class="pill warn">${c.warn} perto</span><span class="pill ok">${c.ok} em dia</span><span class="pill">${c.none} sem registro</span>`;
+  $('list').innerHTML=rs.map(r=>`<div class="item ${r.st}">
+    <div class="ih"><b>${r.p.nome}</b><span class="status">${r.txt}</span></div>
+    ${r.st!=='none'?`<div class="bar"><i style="width:${Math.min(100,Math.max(3,r.pct*100))}%"></i></div>`:''}
+    <div class="ih"><span class="meta">${r.det}</span><button class="ghost sm" data-reg="${r.p.id}" type="button">Registrar</button></div>
+  </div>`).join('');
+  const h=[...S.servicos].sort((a,b)=>b.data.localeCompare(a.data)||b.km-a.km);
+  $('hist').innerHTML=h.map(s=>`<tr><td>${fmtD(s.data)}</td><td>${esc((PLANO.find(p=>p.id===s.item)||{}).nome)}</td><td class="num">${fmtKm(s.km)}</td><td class="num">${s.valor?fmtR(s.valor):'–'}</td><td>${esc(s.oficina)}</td><td class="obs">${esc(s.obs)}</td><td><button class="ghost sm" data-del="${s.id}" type="button">Excluir</button></td></tr>`).join('');
+  $('histEmpty').hidden=h.length>0;
+  const tot=S.servicos.reduce((a,s)=>a+(+s.valor||0),0);
+  $('total').textContent=h.length?`${h.length} serviço(s) · total ${fmtR(tot)}`:'';
+  $('intv').innerHTML=PLANO.map(p=>`<tr><td>${p.nome}</td><td><input id="iv_km_${p.id}" type="number" value="${S.intervalos[p.id].km}" data-iv="${p.id}" data-f="km" style="width:110px"></td><td><input id="iv_m_${p.id}" type="number" value="${S.intervalos[p.id].meses}" data-iv="${p.id}" data-f="meses" style="width:80px"></td></tr>`).join('');
+  $('bk').value=JSON.stringify(S);
+}
+
+$('fItem').innerHTML=PLANO.map(p=>`<option value="${p.id}">${p.nome}</option>`).join('');
+function resetForm(){$('fData').value=hoje();$('fKm').value=S.km;$('fValor').value='';$('fOficina').value='';$('fObs').value=''}
+resetForm();
+
+$('kmForm').addEventListener('submit',e=>{e.preventDefault();const v=parseInt($('kmInput').value);
+  if(!v||v<0){toast('Digite a quilometragem');return}
+  if(v<S.km){toast('A km nova é menor que a atual');return}
+  S.km=v;S.kmData=hoje();$('kmInput').value='';save();render();resetForm();toast('Km atualizada')});
+
+$('svcForm').addEventListener('submit',e=>{e.preventDefault();
+  const km=parseInt($('fKm').value),data=$('fData').value;
+  if(!km||!data){toast('Preencha data e km');return}
+  S.servicos.push({id:Date.now().toString(36),item:$('fItem').value,data,km,valor:parseFloat($('fValor').value)||0,oficina:$('fOficina').value.trim(),obs:$('fObs').value.trim()});
+  if(km>S.km){S.km=km;S.kmData=data}
+  save();render();resetForm();toast('Serviço salvo')});
+
+document.addEventListener('click',e=>{
+  const r=e.target.closest('[data-reg]');
+  if(r){$('fItem').value=r.dataset.reg;$('svcForm').scrollIntoView({behavior:'smooth',block:'center'});$('fKm').focus();return}
+  const d=e.target.closest('[data-del]');
+  if(d){if(d.dataset.ok){S.servicos=S.servicos.filter(s=>s.id!==d.dataset.del);save();render();toast('Serviço excluído')}
+    else{d.dataset.ok=1;d.textContent='Confirmar?';setTimeout(()=>{if(d.isConnected){delete d.dataset.ok;d.textContent='Excluir'}},3000)}}
+});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.iv){const v=parseInt(t.value);if(v>0){S.intervalos[t.dataset.iv][t.dataset.f]=v;save();render();toast('Intervalo salvo')}}});
+
+$('bkCopy').onclick=()=>{const t=$('bk');navigator.clipboard?.writeText(t.value).then(()=>toast('Backup copiado'),()=>{t.select();toast('Selecionado, use Ctrl+C')})||(t.select())};
+$('bkImp').onclick=()=>{try{const d=JSON.parse($('bk').value);if(!d.servicos||!d.intervalos)throw 0;S=d;save();render();resetForm();toast('Backup importado')}catch(e){toast('Texto de backup inválido')}};
+$('bkReset').onclick=()=>{$('resetBox').innerHTML=`<div class="confirm" style="margin-top:8px">Apagar todos os registros?<button class="sm" id="rsYes" type="button" style="background:var(--bad);border-color:var(--bad)">Apagar</button><button class="ghost sm" id="rsNo" type="button">Cancelar</button></div>`;
+  $('rsYes').onclick=()=>{S=novo();save();render();resetForm();$('resetBox').innerHTML='';toast('Dados apagados')};
+  $('rsNo').onclick=()=>$('resetBox').innerHTML=''};
+
+render();
+</script>
+</body>
+</html>
